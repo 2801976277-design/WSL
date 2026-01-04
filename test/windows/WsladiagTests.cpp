@@ -62,7 +62,7 @@ class WsladiagTests
         VERIFY_ARE_EQUAL(L"", outH);
         VERIFY_ARE_EQUAL(L"", outLong);
 
-        VERIFY_ARE_EQUAL(errH, errLong);
+        VERIFY_ARE_EQUAL(NormalizeForCompare(errH), NormalizeForCompare(errLong));
         ValidateUsage(errH);
     }
 
@@ -118,12 +118,26 @@ class WsladiagTests
         return LxsstuLaunchCommandAndCaptureOutputWithResult(cmd.data());
     }
 
+    // Normalize for reliable comparisons:
+    // - Remove '\r' so CRLF -> LF
+    // - Trim trailing whitespace (usually just final newline)
+    static std::wstring NormalizeForCompare(std::wstring s)
+    {
+        s.erase(std::remove(s.begin(), s.end(), L'\r'), s.end());
+        while (!s.empty() && iswspace(s.back()))
+        {
+            s.pop_back();
+        }
+        return s;
+    }
+
     static void ValidateWsladiagOutput(const std::wstring& cmd, int expectedExitCode, const std::wstring& expectedStdout, const std::wstring& expectedStderr)
     {
         auto [out, err, code] = RunWsladiag(cmd);
         VERIFY_ARE_EQUAL(expectedExitCode, code);
-        VERIFY_ARE_EQUAL(expectedStdout, out);
-        VERIFY_ARE_EQUAL(expectedStderr, err);
+
+        VERIFY_ARE_EQUAL(NormalizeForCompare(expectedStdout), NormalizeForCompare(out));
+        VERIFY_ARE_EQUAL(NormalizeForCompare(expectedStderr), NormalizeForCompare(err));
     }
 
     // Validate that list command output shows either no sessions message or session table
@@ -140,9 +154,11 @@ class WsladiagTests
     // Validate that usage information contains expected command descriptions
     static void ValidateUsage(const std::wstring& err)
     {
-        VERIFY_IS_TRUE(err.find(L"Usage:") != std::wstring::npos);
-        VERIFY_IS_TRUE(err.find(L"wsladiag list") != std::wstring::npos);
-        VERIFY_IS_TRUE(err.find(L"wsladiag shell <SessionName> [--verbose]") != std::wstring::npos);
+        const std::wstring nerr = NormalizeForCompare(err);
+
+        VERIFY_IS_TRUE(nerr.find(L"Usage:") != std::wstring::npos);
+        VERIFY_IS_TRUE(nerr.find(L"wsladiag list") != std::wstring::npos);
+        VERIFY_IS_TRUE(nerr.find(L"wsladiag shell <SessionName> [--verbose]") != std::wstring::npos);
     }
 };
 } // namespace WsladiagTests
