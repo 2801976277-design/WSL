@@ -17,11 +17,11 @@ Abstract:
 #include <format>
 
 static const std::wstring c_usageText =
-    L"wsladiag - WSLA diagnostics tool\r\n"
-    L"Usage:\r\n"
-    L"  wsladiag list\r\n"
-    L"  wsladiag shell <SessionName> [--verbose]\r\n"
-    L"  wsladiag --help\r\n";
+    L"wsladiag - WSLA diagnostics tool\n"
+    L"Usage:\n"
+    L"  wsladiag list\n"
+    L"  wsladiag shell <SessionName> [--verbose]\n"
+    L"  wsladiag --help\n";
 
 namespace WsladiagTests {
 class WsladiagTests
@@ -154,11 +154,7 @@ class WsladiagTests
     // Validate that usage information contains expected command descriptions
     static void ValidateUsage(const std::wstring& err)
     {
-        const std::wstring nerr = NormalizeForCompare(err);
-
-        VERIFY_IS_TRUE(nerr.find(L"Usage:") != std::wstring::npos);
-        VERIFY_IS_TRUE(nerr.find(L"wsladiag list") != std::wstring::npos);
-        VERIFY_IS_TRUE(nerr.find(L"wsladiag shell <SessionName> [--verbose]") != std::wstring::npos);
+        VERIFY_ARE_EQUAL(NormalizeForCompare(c_usageText), NormalizeForCompare(err));
     }
 };
 } // namespace WsladiagTests

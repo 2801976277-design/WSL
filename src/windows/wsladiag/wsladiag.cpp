@@ -51,7 +51,7 @@ static int RunShellCommand(std::wstring_view commandLine)
     std::wstring sessionName;
     bool verbose = false;
 
-    ArgumentParser parser(std::wstring{commandLine}, L"wsladiag", 2); // Skip "wsladiag.exe shell" to parse shell-specific args
+    ArgumentParser parser(std::wstring{commandLine}, L"wsladiag", 2); // // Skip first 2 args (wsladiag.exe, shell) to parse shell-specific args
     parser.AddPositionalArgument(sessionName, 0);
     parser.AddArgument(verbose, L"--verbose", L'v');
 
@@ -59,7 +59,8 @@ static int RunShellCommand(std::wstring_view commandLine)
 
     if (sessionName.empty())
     {
-        THROW_HR(E_INVALIDARG);
+        wslutil::PrintMessage(L"The parameter is incorrect.\r\n", stderr);
+        return 1;
     }
 
     const auto log = [&](std::wstring_view msg) {
@@ -261,15 +262,16 @@ static int RunListCommand()
     return 0;
 }
 
+static constexpr std::wstring_view kUsageText =
+    L"wsladiag - WSLA diagnostics tool\n"
+    L"Usage:\n"
+    L"  wsladiag list\n"
+    L"  wsladiag shell <SessionName> [--verbose]\n"
+    L"  wsladiag --help\n";
+
 static void PrintUsage()
 {
-    wslutil::PrintMessage(
-        L"wsladiag - WSLA diagnostics tool\n"
-        L"Usage:\n"
-        L"  wsladiag list\n"
-        L"  wsladiag shell <SessionName> [--verbose]\n"
-        L"  wsladiag --help\n",
-        stderr);
+    wslutil::PrintMessage(std::wstring(kUsageText), stderr);
 }
 
 int wsladiag_main(std::wstring_view commandLine)
@@ -304,20 +306,21 @@ int wsladiag_main(std::wstring_view commandLine)
         PrintUsage();
         return 0;
     }
-    else if (verb == L"list")
+
+    if (verb == L"list")
     {
         return RunListCommand();
     }
-    else if (verb == L"shell")
+
+    if (verb == L"shell")
     {
         return RunShellCommand(commandLine);
     }
-    else
-    {
-        wslutil::PrintMessage(std::format(L"Unknown command: '{}'", verb), stderr);
-        PrintUsage();
-        return 1;
-    }
+
+    // Unknown command
+    wslutil::PrintMessage(std::format(L"Unknown command: '{}'", verb), stderr);
+    PrintUsage();
+    return 1;
 }
 
 int wmain(int, wchar_t**)
