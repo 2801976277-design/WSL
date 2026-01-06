@@ -53,9 +53,9 @@ Install [WPR](https://learn.microsoft.com/windows-hardware/test/wpt/windows-perf
 To collect WSL networking logs, do the following steps in an administrative powershell prompt:
 
 ```
-Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/microsoft/WSL/master/diagnostics/collect-networking-logs.ps1" -OutFile collect-networking-logs.ps1
+Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/microsoft/WSL/master/diagnostics/collect-wsl-logs.ps1" -OutFile collect-wsl-logs.ps1
 Set-ExecutionPolicy Bypass -Scope Process -Force
-.\collect-networking-logs.ps1
+.\collect-wsl-logs.ps1 -LogProfile networking
 ```
 The script will output when log collection starts. Reproduce the problem, then press any key to stop the log collection.
 The script will output the path of the log file once done.

@@ -169,10 +169,17 @@ python3 distributions/validate.py distributions/DistributionInfo.json
 
 ### ETL Tracing (Windows Only)
 ```powershell
-# Collect traces
-wpr -start diagnostics\wsl.wprp -filemode
+# Collect traces using consolidated wsl.wprp
+wpr -start diagnostics\wsl.wprp!WSL -filemode
 # [reproduce issue]  
 wpr -stop logs.ETL
+
+# Available profiles:
+# - WSL (default) - General WSL tracing
+# - WSL-Storage - Enhanced storage tracing
+# - WSL-Networking - Comprehensive networking tracing
+# - WSL-HvSocket - HvSocket-specific tracing
+# Example: wpr -start diagnostics\wsl.wprp!WSL-Networking -filemode
 ```
 
 ### Log Analysis Tools
@@ -189,7 +196,7 @@ debugConsole=true
 ### Common Debugging Commands
 - Debug shell: `wsl --debug-shell`  
 - Collect WSL logs: `powershell diagnostics\collect-wsl-logs.ps1`
-- Network logs: `powershell diagnostics\collect-networking-logs.ps1`
+- Network logs: `powershell diagnostics\collect-wsl-logs.ps1 -LogProfile networking`
 
 ## Critical Timing and Timeout Guidelines
 
