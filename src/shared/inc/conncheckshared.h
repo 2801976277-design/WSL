@@ -116,9 +116,22 @@ inline unique_socket ConnCheckConnectSocket(int family, const char* hostname, co
         auto status = getaddrinfo(hostname, port, &hints, &servinfo);
         if (status != 0)
         {
+            bool noData = false;
+            #if defined(EAI_NODATA)
+                noData = noData || (status == EAI_NODATA);
+            #endif
+            #if defined(EAI_NONAME)
+                noData = noData || (status == EAI_NONAME);
+            #endif
+            if (noData)
+            {
+                // This is not treated as an error; we simply skip this address family and
+                // continue testing the other protocols.
+                *connCheckStatus = ConnCheckStatus::Success;
+            }
+
             throw std::runtime_error(std::format("CheckConnection: getaddrinfo() failed: {}", status));
         }
-
         // next configure the socket
         *connCheckStatus = ConnCheckStatus::FailureConfig;
         sock = ConnCheckConfigureSocket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
