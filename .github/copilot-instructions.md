@@ -169,8 +169,8 @@ python3 distributions/validate.py distributions/DistributionInfo.json
 
 ### ETL Tracing (Windows Only)
 ```powershell
-# Collect traces using consolidated wsl.wprp
-wpr -start diagnostics\wsl.wprp!WSL -filemode
+# Collect traces
+wpr -start diagnostics\wsl.wprp -filemode
 # [reproduce issue]  
 wpr -stop logs.ETL
 

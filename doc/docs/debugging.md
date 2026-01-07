@@ -7,7 +7,7 @@ There are multiple sources of logging in WSL. The main one is the ETL trace that
 To collect an ETL trace, run ([link to wsl.wprp](https://github.com/microsoft/WSL/blob/master/diagnostics/wsl.wprp)):
 
 ```
-wpr -start wsl.wprp!WSL -filemode
+wpr -start wsl.wprp -filemode
 
 [reproduce the issue]
 

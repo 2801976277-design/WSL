@@ -52,18 +52,14 @@ function Collect-WindowsNetworkState
 
     try
     {
-        $ports = & vfpctrl.exe /list-vmswitch-port
+        $ports = & vfpctrl.exe /list-vmswitch-port 2>&1
+        $ports | Out-String | Out-File -FilePath "$folder/vfpctrl_list_vmswitch_port_$ReproStep.log"
+
         foreach($port in $ports)
         {
             & vfpctrl.exe /port $port.PortName /get-port-state 2>&1 > "$folder/vfp-port-$($port.PortName)-get-port-state_$ReproStep.log"
             & vfpctrl.exe /port $port.PortName /list-rule 2>&1 > "$folder/vfp-port-$($port.PortName)-list-rule_$ReproStep.log"
         }
-    }
-    catch {}
-
-    try
-    {
-        & vfpctrl.exe /list-vmswitch-port 2>&1 > $folder/vfpctrl_list_vmswitch_port_"$ReproStep".log
     }
     catch {}
 
@@ -80,24 +76,20 @@ function Collect-WindowsNetworkState
     catch {}
 }
 
+$isNetworkingMode = $false
 $folder = "WslLogs-" + (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
 mkdir -p $folder | Out-Null
 
-# Detect super user if networking mode
-$superUser = $null
-$networkingBashScript = $null
-if ($LogProfile -eq "networking")
-{
-    # Actually it's not definite that the super user is named "root". Instead, a user with uid=0 is what we are looking for. See #11693.
-    $superUser = & wsl.exe -- id -nu 0  # user name of the super user.
-}
-
 if ($LogProfile -eq $null -Or ![System.IO.File]::Exists($LogProfile))
 {
-    $profileName = "WSL"
-    if ($LogProfile -eq "networking")
+    if ($LogProfile -eq $null)
+    {
+        $profileName = "WSL"
+    }
+    elseif ($LogProfile -eq "networking")
     {
         $profileName = "WSL-Networking"
+        $isNetworkingMode = $true
     }
     elseif ($LogProfile -eq "storage")
     {
@@ -107,7 +99,7 @@ if ($LogProfile -eq $null -Or ![System.IO.File]::Exists($LogProfile))
     {
         $profileName = "WSL-HvSocket"
     }
-    elseif ($LogProfile -ne $null)
+    else
     {
         Write-Error "Unknown log profile: $LogProfile"
         exit 1
@@ -119,21 +111,6 @@ if ($LogProfile -eq $null -Or ![System.IO.File]::Exists($LogProfile))
     }
     catch {
         throw
-    }
-}
-
-# Copy/Download networking.sh if in networking mode
-if ($LogProfile -eq "networking")
-{
-    $networkingBashScript = "$folder/networking.sh"
-    if (Test-Path "$PSScriptRoot/networking.sh")
-    {
-        Copy-Item "$PSScriptRoot/networking.sh" $networkingBashScript
-    }
-    else
-    {
-        Write-Host -ForegroundColor Yellow "networking.sh not found in the current directory. Downloading it from GitHub."
-        Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/microsoft/WSL/master/diagnostics/networking.sh" -OutFile $networkingBashScript
     }
 }
 
@@ -169,8 +146,24 @@ if (Test-Path $uninstallLogs)
 $wprOutputLog = "$folder/wpr.txt"
 
 # Collect Linux & Windows network state before repro if in networking mode
-if ($LogProfile -eq "networking")
+$superUser = $null
+$networkingBashScript = $null
+if ($isNetworkingMode)
 {
+    $networkingBashScript = "$folder/networking.sh"
+    if (Test-Path "$PSScriptRoot/networking.sh")
+    {
+        Copy-Item "$PSScriptRoot/networking.sh" $networkingBashScript
+    }
+    else
+    {
+        Write-Host -ForegroundColor Yellow "networking.sh not found in the current directory. Downloading it from GitHub."
+        Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/microsoft/WSL/master/diagnostics/networking.sh" -OutFile $networkingBashScript
+    }
+
+    # Actually it's not definite that the super user is named "root". Instead, a user with uid=0 is what we are looking for. See #11693.
+    $superUser = & wsl.exe -- id -nu 0  # user name of the super user.
+
     & wsl.exe -u $superUser -e $networkingBashScript 2>&1 > $folder/linux_network_configuration_before.log
     Collect-WindowsNetworkState "before_repro"
 
@@ -189,11 +182,6 @@ if ($LogProfile -eq "networking")
     }
 }
 
-# Use appropriate profile name based on selection
-if (-not (Test-Path variable:profileName)) {
-    $profileName = "WSL"
-}
-
 wpr.exe -start $LogProfile!$profileName -filemode 2>&1 >> $wprOutputLog
 if ($LastExitCode -Ne 0)
 {
@@ -209,7 +197,7 @@ if ($LastExitCode -Ne 0)
 
 # Start packet capture and tcpdump if in networking mode
 $tcpdumpProcess = $null
-if ($LogProfile -eq "networking")
+if ($isNetworkingMode)
 {
     # Start packet capture using pktmon
     pktmon start -c --flags 0x1A --file-name "$folder/pktmon.etl" | out-null
@@ -278,7 +266,7 @@ try
 finally
 {
     # Stop networking captures if running
-    if ($LogProfile -eq "networking")
+    if ($isNetworkingMode)
     {
         try
         {
@@ -298,7 +286,7 @@ finally
 }
 
 # Collect Linux & Windows network state after repro if in networking mode
-if ($LogProfile -eq "networking")
+if ($isNetworkingMode)
 {
     & wsl.exe -u $superUser -e $networkingBashScript 2>&1 > $folder/linux_network_configuration_after.log
     Collect-WindowsNetworkState "after_repro"
@@ -341,12 +329,12 @@ if ($Dump)
     $DumpMethod = $Assembly.GetNestedType('NativeMethods', 'NonPublic').GetMethod('MiniDumpWriteDump', [Reflection.BindingFlags] 'NonPublic, Static')
 
     $dumpFolder = Join-Path (Resolve-Path "$folder") dumps
-    New-Item -ItemType "directory" -Path "$dumpFolder"
+    New-Item -ItemType "directory" -Path "$dumpFolder" -Force | Out-Null
 
     $executables = "wsl", "wslservice", "wslhost", "msrdc", "dllhost"
     foreach($process in Get-Process | Where-Object { $executables -contains $_.ProcessName})
     {
-        $dumpFile =  "$dumpFolder/$($process.ProcessName).$($process.Id).dmp"
+        $dumpFile = Join-Path $dumpFolder "$($process.ProcessName).$($process.Id).dmp"
         Write-Host "Writing $($dumpFile)"
 
         $OutputFile = New-Object IO.FileStream($dumpFile, [IO.FileMode]::Create)
